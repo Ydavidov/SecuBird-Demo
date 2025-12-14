@@ -48,29 +48,34 @@ func (u User) EncryptMessage(message string) string {
 	cipherMessage := make([]byte, len(message))
 	blockCipher.XORKeyStream(cipherMessage, []byte(message))
 
-	cipherText := hex.EncodeToString(cipherMessage)
-	db.AddMessage(cipherText, iv)
+	// Embed IV at the front of ciphertext for cross-device decryption
+	combined := append(iv, cipherMessage...)
+	cipherText := hex.EncodeToString(combined)
 
 	return cipherText
 }
 
 func (u User) DecryptMessage(message string) (string, error) {
-	cipherMessage, ok := db.GetMessage(message)
-	if !ok {
-		return "", fmt.Errorf("user: message not found in system")
-	}
-
-	cipherText, err := hex.DecodeString(message)
+	// Decode hex string to bytes
+	combined, err := hex.DecodeString(message)
 	if err != nil {
 		return "", fmt.Errorf("user: malformed message: %v", err)
 	}
+
+	// Extract IV (first 16 bytes) and ciphertext (rest)
+	if len(combined) < 16 {
+		return "", fmt.Errorf("user: message too short")
+	}
+
+	iv := combined[:16]
+	cipherText := combined[16:]
 
 	h := sha256.New()
 	h.Write(binary.BigEndian.AppendUint64(make([]byte, 0, 8), uint64(u.accessKey.E)))
 	key := h.Sum(nil)
 
 	block, _ := aes.NewCipher(key)
-	blockCipher := cipher.NewCTR(block, cipherMessage.Iv)
+	blockCipher := cipher.NewCTR(block, iv)
 
 	plainText := make([]byte, len(cipherText))
 	blockCipher.XORKeyStream(plainText, cipherText)

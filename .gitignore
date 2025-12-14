@@ -37,3 +37,22 @@ bin/
 # Editor/IDE
 # .idea/
 # .vscode/
+
+
+# Node.js
+node_modules/
+
+# Build outputs
+dist/
+web/dist/
+
+# Generated WASM files in web
+web/public/wasm/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Local env files
+.env.local
+.env.*.local
